@@ -6,6 +6,7 @@ from decimal import Decimal
 import pytest
 
 from fintra_backend.contracts.enums import DecisionType, ThesisStatus, TradeAction
+from fintra_backend.contracts.events import DomainEventName
 from fintra_backend.db.base import Base
 from fintra_backend.db.models import (
     AgentModel,
@@ -23,6 +24,13 @@ from fintra_backend.db.repositories import (
     ThesisVersionRepository,
 )
 from fintra_backend.db.session import create_engine, create_session_factory
+from fintra_backend.domain.broker import (
+    BrokerMode,
+    KillSwitch,
+    KillSwitchEngagedError,
+    TradingEnablementError,
+    TradingEnablementGate,
+)
 from fintra_backend.domain.eventing import EventPublisher
 from fintra_backend.domain.portfolio_services import (
     ExecutionService,
@@ -100,6 +108,110 @@ def test_execution_and_governance_services_enforce_authority_and_rejection_flow(
 
     rejected_order = services["execution_service"].reject_order(order=order, position=long_position)
     assert rejected_order.status == "rejected"
+
+
+def test_recording_a_fill_persists_execution_and_emits_audit_event() -> None:
+    services = _build_portfolio_execution_services()
+    long_position = services["portfolio_service"].open_long(
+        portfolio_id=services["portfolio_id"],
+        thesis=services["thesis"],
+        security_id=services["security_id"],
+        quantity=Decimal("10"),
+        price=Decimal("100"),
+    )
+    order = services["execution_service"].submit_order(
+        actor_role="Portfolio Manager",
+        broker_account_id=services["broker_account_id"],
+        position=long_position,
+        decision_type=DecisionType.BUY,
+        trade_action=TradeAction.BUY,
+        quantity=Decimal("10"),
+        order_type="market",
+    )
+
+    execution = services["execution_service"].record_fill(
+        order=order, position=long_position, price=Decimal("101.25")
+    )
+    assert order.status == "filled"
+    assert execution.execution_price == Decimal("101.25")
+
+    events = services["event_repository"].list_for_aggregate(order.id)  # type: ignore[attr-defined]
+    executed = [
+        event for event in events if event.event_type == DomainEventName.TRADE_EXECUTED.value
+    ]
+    assert len(executed) == 1
+    # Fill event carries the order id as its correlation id for order/fill auditability.
+    assert executed[0].payload_jsonb["correlation_id"] == str(order.id)
+    assert executed[0].payload_jsonb["execution_status"] == "filled"
+
+
+def test_execution_path_respects_kill_switch_and_live_enablement() -> None:
+    services = _build_portfolio_execution_services()
+    long_position = services["portfolio_service"].open_long(
+        portfolio_id=services["portfolio_id"],
+        thesis=services["thesis"],
+        security_id=services["security_id"],
+        quantity=Decimal("10"),
+        price=Decimal("100"),
+    )
+
+    kill_switch = KillSwitch()
+    live_gate = TradingEnablementGate(live_trading_enabled=False, kill_switch=kill_switch)
+    live_execution = ExecutionService(
+        governance_service=GovernanceService(),
+        order_repository=services["order_repository"],  # type: ignore[arg-type]
+        execution_repository=services["execution_repository"],  # type: ignore[arg-type]
+        event_publisher=services["event_publisher"],  # type: ignore[arg-type]
+        enablement_gate=live_gate,
+        broker_mode=BrokerMode.LIVE,
+    )
+
+    # Live trading disabled -> blocked.
+    with pytest.raises(TradingEnablementError):
+        live_execution.submit_order(
+            actor_role="Portfolio Manager",
+            broker_account_id=services["broker_account_id"],
+            position=long_position,
+            decision_type=DecisionType.BUY,
+            trade_action=TradeAction.BUY,
+            quantity=Decimal("10"),
+            order_type="market",
+        )
+
+    # Paper mode with kill-switch engaged -> blocked.
+    kill_switch.engage("halt")
+    paper_gate = TradingEnablementGate(live_trading_enabled=True, kill_switch=kill_switch)
+    paper_execution = ExecutionService(
+        governance_service=GovernanceService(),
+        order_repository=services["order_repository"],  # type: ignore[arg-type]
+        execution_repository=services["execution_repository"],  # type: ignore[arg-type]
+        event_publisher=services["event_publisher"],  # type: ignore[arg-type]
+        enablement_gate=paper_gate,
+        broker_mode=BrokerMode.PAPER,
+    )
+    with pytest.raises(KillSwitchEngagedError):
+        paper_execution.submit_order(
+            actor_role="Portfolio Manager",
+            broker_account_id=services["broker_account_id"],
+            position=long_position,
+            decision_type=DecisionType.BUY,
+            trade_action=TradeAction.BUY,
+            quantity=Decimal("10"),
+            order_type="market",
+        )
+
+    # Kill-switch reset restores execution.
+    kill_switch.reset()
+    order = paper_execution.submit_order(
+        actor_role="Portfolio Manager",
+        broker_account_id=services["broker_account_id"],
+        position=long_position,
+        decision_type=DecisionType.BUY,
+        trade_action=TradeAction.BUY,
+        quantity=Decimal("10"),
+        order_type="market",
+    )
+    assert order.status == "submitted"
 
 
 def test_monitoring_restrictions_require_critical_conditions() -> None:
@@ -181,4 +293,8 @@ def _build_portfolio_execution_services() -> dict[str, object]:
         "thesis_service": thesis_service,
         "portfolio_service": portfolio_service,
         "execution_service": execution_service,
+        "order_repository": OrderRepository(session_factory),
+        "execution_repository": ExecutionRepository(session_factory),
+        "event_publisher": event_publisher,
+        "event_repository": EventRepository(session_factory),
     }

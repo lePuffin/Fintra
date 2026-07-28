@@ -2,6 +2,10 @@ from __future__ import annotations
 
 from enum import StrEnum
 
+# Frozen contract surface version for the first production-facing release candidate.
+# Bump only with an intentional, reviewed contract change.
+CONTRACTS_VERSION = "1.0.0-rc1"
+
 
 class DomainEventName(StrEnum):
     MEETING_STARTED = "meeting.started"
@@ -26,6 +30,11 @@ class DomainEventName(StrEnum):
     BROKER_DISCONNECTED = "broker.disconnected"
     BROKER_ORDER_ACKNOWLEDGED = "broker.order_acknowledged"
     BROKER_ORDER_REJECTED = "broker.order_rejected"
+    RESEARCH_DOCUMENT_INGESTED = "research.document_ingested"
+    RESEARCH_FACT_EXTRACTED = "research.fact_extracted"
+    RESEARCH_LEAD_CREATED = "research.lead_created"
+    MEMORY_RECORDED = "memory.recorded"
+    TOOL_INVOKED = "tool.invoked"
 
 
 class ApiEventName(StrEnum):
@@ -55,6 +64,11 @@ class ApiEventName(StrEnum):
     DIVIDEND_RECEIVED = "DividendReceived"
     SPLIT_PROCESSED = "SplitProcessed"
     CASH_MOVEMENT = "CashMovement"
+    RESEARCH_INGESTED = "ResearchIngested"
+    FACT_EXTRACTED = "FactExtracted"
+    LEAD_CREATED = "LeadCreated"
+    MEMORY_RECORDED = "MemoryRecorded"
+    TOOL_INVOKED = "ToolInvoked"
 
 
 class WebSocketTopic(StrEnum):
@@ -64,6 +78,7 @@ class WebSocketTopic(StrEnum):
     TOOL_ACTIVITY = "ws.tool_activity"
     COST_UPDATE = "ws.cost_update"
     MEETING_COMPLETE = "ws.meeting_complete"
+    RESEARCH_ACTIVITY = "ws.research_activity"
 
 
 DOMAIN_TO_API_EVENT: dict[DomainEventName, ApiEventName] = {
@@ -88,6 +103,11 @@ DOMAIN_TO_API_EVENT: dict[DomainEventName, ApiEventName] = {
     DomainEventName.BROKER_DISCONNECTED: ApiEventName.BROKER_DISCONNECTED,
     DomainEventName.BROKER_ORDER_ACKNOWLEDGED: ApiEventName.ORDER_SUBMITTED,
     DomainEventName.BROKER_ORDER_REJECTED: ApiEventName.ORDER_REJECTED,
+    DomainEventName.RESEARCH_DOCUMENT_INGESTED: ApiEventName.RESEARCH_INGESTED,
+    DomainEventName.RESEARCH_FACT_EXTRACTED: ApiEventName.FACT_EXTRACTED,
+    DomainEventName.RESEARCH_LEAD_CREATED: ApiEventName.LEAD_CREATED,
+    DomainEventName.MEMORY_RECORDED: ApiEventName.MEMORY_RECORDED,
+    DomainEventName.TOOL_INVOKED: ApiEventName.TOOL_INVOKED,
 }
 
 API_TO_WEBSOCKET_TOPIC: dict[ApiEventName, WebSocketTopic] = {
@@ -117,4 +137,9 @@ API_TO_WEBSOCKET_TOPIC: dict[ApiEventName, WebSocketTopic] = {
     ApiEventName.DIVIDEND_RECEIVED: WebSocketTopic.MEETING_COMPLETE,
     ApiEventName.SPLIT_PROCESSED: WebSocketTopic.MEETING_COMPLETE,
     ApiEventName.CASH_MOVEMENT: WebSocketTopic.MEETING_COMPLETE,
+    ApiEventName.RESEARCH_INGESTED: WebSocketTopic.RESEARCH_ACTIVITY,
+    ApiEventName.FACT_EXTRACTED: WebSocketTopic.RESEARCH_ACTIVITY,
+    ApiEventName.LEAD_CREATED: WebSocketTopic.RESEARCH_ACTIVITY,
+    ApiEventName.MEMORY_RECORDED: WebSocketTopic.AGENT_STATUS,
+    ApiEventName.TOOL_INVOKED: WebSocketTopic.TOOL_ACTIVITY,
 }

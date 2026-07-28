@@ -1,6 +1,6 @@
 # Fintra Phase 2 Tracker: Backend Expansion
 
-Status: Ready for execution
+Status: Completed
 
 Purpose:
 
@@ -38,52 +38,52 @@ Done when:
 
 ## Milestone 2: Reporting
 
-- [ ] `P2-T04` Add report and report-version schema models and migrations
+- [x] `P2-T04` Add report and report-version schema models and migrations
 Done when:
 - reports and report versions exist in schema
 - migration tests cover them
 
-- [ ] `P2-T05` Implement report repository and report service
+- [x] `P2-T05` Implement report repository and report service
 Done when:
 - report creation and versioning work
 - report summaries can be linked to meetings and theses
 
-- [ ] `P2-T06` Generate deterministic report output for the current runtime path
+- [x] `P2-T06` Generate deterministic report output for the current runtime path
 Done when:
 - report markdown and JSON are persisted after a meeting closes
 - report content includes votes, decision, and rationale
 
 ## Milestone 3: Observability Persistence
 
-- [ ] `P2-T07` Add tool trace persistence and retrieval
+- [x] `P2-T07` Add tool trace persistence and retrieval
 Done when:
 - tool traces can be stored with meeting and agent linkage
 - event and tool activity records can be queried together
 
-- [ ] `P2-T08` Add agent cost persistence and aggregation helpers
+- [x] `P2-T08` Add agent cost persistence and aggregation helpers
 Done when:
 - meeting cost and per-agent cost can be retrieved
 - placeholder runtime can emit cost records even if values are synthetic initially
 
 ## Milestone 4: API Completion for Existing Backend State
 
-- [ ] `P2-T09` Expand meeting history endpoint to return messages, votes, and final decision state
+- [x] `P2-T09` Expand meeting history endpoint to return messages, votes, and final decision state
 Done when:
 - history is not limited to votes
 - clients can reconstruct the meeting timeline
 
-- [ ] `P2-T10` Add report endpoints to the API slice
+- [x] `P2-T10` Add report endpoints to the API slice
 Done when:
 - report listing and retrieval work
 - report version retrieval is supported
 
-- [ ] `P2-T11` Add portfolio read endpoints for positions and exposure
+- [x] `P2-T11` Add portfolio read endpoints for positions and exposure
 Done when:
 - current portfolio state can be queried without test-only helpers
 
 ## Milestone 5: Internal Structure Alignment
 
-- [ ] `P2-T12` Split monolithic backend modules into clearer app-layer boundaries
+- [x] `P2-T12` Split monolithic backend modules into clearer app-layer boundaries
 Scope:
 - api
 - application
@@ -94,16 +94,16 @@ Done when:
 - modules follow explicit boundaries
 - imports remain acyclic
 
-- [ ] `P2-T13` Add an application-service layer for orchestration logic
+- [x] `P2-T13` Add an application-service layer for orchestration logic
 Done when:
 - FastAPI handlers stop coordinating repositories directly
 - orchestration lives outside transport code
 
 ## Milestone 6: Phase Quality Gates
 
-- [ ] `P2-T14` Add integration tests for report creation and retrieval
-- [ ] `P2-T15` Add integration tests for full meeting history reconstruction
-- [ ] `P2-T16` Add integration tests for portfolio read models
+- [x] `P2-T14` Add integration tests for report creation and retrieval
+- [x] `P2-T15` Add integration tests for full meeting history reconstruction
+- [x] `P2-T16` Add integration tests for portfolio read models
 
 ## Suggested Execution Order
 

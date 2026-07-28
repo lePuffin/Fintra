@@ -36,3 +36,23 @@ def test_alembic_upgrade_applies_bootstrap_revision(tmp_path: Path) -> None:
         "executions",
         "events",
     }.issubset(table_names)
+
+
+def test_alembic_upgrade_applies_reporting_observability_revision(tmp_path: Path) -> None:
+    database_path = tmp_path / "reporting.db"
+    config = Config("alembic.ini")
+    config.set_main_option("script_location", "migrations")
+    config.set_main_option("sqlalchemy.url", f"sqlite:///{database_path}")
+
+    command.upgrade(config, "head")
+
+    inspector = inspect(create_engine(f"sqlite:///{database_path}"))
+    table_names = set(inspector.get_table_names())
+
+    assert {
+        "reports",
+        "report_versions",
+        "tool_traces",
+        "agent_costs",
+        "meeting_costs",
+    }.issubset(table_names)

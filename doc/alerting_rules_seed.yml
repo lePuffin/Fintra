@@ -1,0 +1,32 @@
+groups:
+  - name: fintra-backend
+    rules:
+      - alert: FintraBackendHigh5xxRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+          service: fintra-backend
+        annotations:
+          summary: "Fintra backend has elevated 5xx rate"
+          description: "5xx ratio is above 5% for 10 minutes."
+
+      - alert: FintraBackendReadinessFailures
+        expr: sum(rate(http_requests_total{path="/ready",status!="200"}[5m])) > 0
+        for: 5m
+        labels:
+          severity: critical
+          service: fintra-backend
+        annotations:
+          summary: "Fintra backend readiness is failing"
+          description: "Readiness endpoint returned non-200 responses."
+
+      - alert: FintraBrokerConnectivityLoss
+        expr: increase(http_requests_total{path=~"/api/v1/.*",status="503"}[10m]) > 5
+        for: 10m
+        labels:
+          severity: critical
+          service: fintra-backend
+        annotations:
+          summary: "Potential broker connectivity loss"
+          description: "Burst of backend 503 responses suggests downstream disruption."

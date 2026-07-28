@@ -221,3 +221,28 @@ __marimo__/
 
 # Fintra local backend runtime data
 apps/backend/data/*.db
+
+# Fintra project local artifacts
+node_modules/
+apps/frontend/dist/
+apps/frontend/.vite/
+apps/frontend/.vitest/
+
+# Docker / compose local state
+.docker/
+docker-data/
+docker-compose.override.yml
+
+# IDE and OS noise
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Environment and logs (repo root)
+.env.local
+.env.*.local
+*.local.log
+
+# Local orchestration helper artifacts
+.run/

@@ -4,13 +4,18 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Integer, JSON, Numeric, String, Text, func
+from sqlalchemy import JSON, DateTime, Enum, ForeignKey, Integer, Numeric, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from fintra_backend.contracts.enums import DecisionType, ThesisStatus, TradeAction, VoteType
 from fintra_backend.db.base import Base
 from fintra_backend.domain.types import (
+    DocumentLifecycleState,
+    FactCategory,
+    IdeaStatus,
     MeetingStatus,
+    MemoryCategory,
+    MemoryScope,
     MessageType,
     PositionDirection,
     PositionStatus,
@@ -203,6 +208,250 @@ class EventModel(Base):
     aggregate_type: Mapped[str] = mapped_column(String(255), nullable=False)
     aggregate_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
     payload_jsonb: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+class ReportModel(Base):
+    __tablename__ = "reports"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    meeting_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("meetings.id"), nullable=False)
+    current_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+
+
+class ReportVersionModel(Base):
+    __tablename__ = "report_versions"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    report_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("reports.id"), nullable=False)
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    markdown_content: Mapped[str] = mapped_column(Text, nullable=False)
+    json_content: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False)
+
+
+class ToolTraceModel(Base):
+    __tablename__ = "tool_traces"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    meeting_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("meetings.id"), nullable=False)
+    agent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agents.id"), nullable=False)
+    tool_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+class AgentCostModel(Base):
+    __tablename__ = "agent_costs"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    meeting_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("meetings.id"), nullable=False)
+    agent_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("agents.id"), nullable=False)
+    model_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    model_version: Mapped[str] = mapped_column(String(255), nullable=False)
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    cost: Mapped[Decimal] = mapped_column(Numeric(18, 6), nullable=False)
+    duration_ms: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class MeetingCostModel(Base):
+    __tablename__ = "meeting_costs"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    meeting_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("meetings.id"), nullable=False)
+    total_cost: Mapped[Decimal] = mapped_column(Numeric(18, 6), nullable=False)
+
+
+class SourceModel(Base):
+    __tablename__ = "sources"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    source_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(512), nullable=False)
+    url: Mapped[str | None] = mapped_column(String(1024), nullable=True)
+    publisher: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    publication_date: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    trust_score: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
+    metadata_jsonb: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+class DocumentModel(Base):
+    __tablename__ = "documents"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sources.id"), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    lifecycle_state: Mapped[DocumentLifecycleState] = mapped_column(
+        Enum(DocumentLifecycleState, native_enum=False),
+        nullable=False,
+        default=DocumentLifecycleState.INGESTED,
+    )
+    metadata_jsonb: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+class FactModel(Base):
+    __tablename__ = "facts"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("sources.id"), nullable=False)
+    document_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("documents.id"),
+        nullable=True,
+    )
+    security_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("securities.id"),
+        nullable=True,
+    )
+    fact_text: Mapped[str] = mapped_column(Text, nullable=False)
+    category: Mapped[FactCategory] = mapped_column(
+        Enum(FactCategory, native_enum=False),
+        nullable=False,
+    )
+    confidence: Mapped[int] = mapped_column(Integer, nullable=False)
+    trust_score: Mapped[int] = mapped_column(Integer, nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    active: Mapped[bool] = mapped_column(nullable=False, default=True)
+    valid_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    valid_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+class IdeaModel(Base):
+    __tablename__ = "ideas"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    source_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(512), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[IdeaStatus] = mapped_column(
+        Enum(IdeaStatus, native_enum=False),
+        nullable=False,
+        default=IdeaStatus.DISCOVERED,
+    )
+    discovery_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    security_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("securities.id"),
+        nullable=True,
+    )
+    thesis_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("theses.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+class KnowledgeEntryModel(Base):
+    __tablename__ = "knowledge_entries"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    scope: Mapped[MemoryScope] = mapped_column(
+        Enum(MemoryScope, native_enum=False),
+        nullable=False,
+    )
+    category: Mapped[MemoryCategory] = mapped_column(
+        Enum(MemoryCategory, native_enum=False),
+        nullable=False,
+    )
+    title: Mapped[str] = mapped_column(String(512), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    importance: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
+    confidence: Mapped[int] = mapped_column(Integer, nullable=False, default=50)
+    owner_agent_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agents.id"),
+        nullable=True,
+    )
+    meeting_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("meetings.id"), nullable=True)
+    creator: Mapped[str] = mapped_column(String(255), nullable=False)
+    source: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    active: Mapped[bool] = mapped_column(nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+class ThesisMemoryModel(Base):
+    __tablename__ = "thesis_memory"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    thesis_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("theses.id"), nullable=False)
+    memory_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    creator: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+class FactGraphEdgeModel(Base):
+    __tablename__ = "fact_graph_edges"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    from_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    from_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    to_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    to_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    relationship: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+
+
+class ToolPermissionModel(Base):
+    __tablename__ = "tool_permissions"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    role: Mapped[str] = mapped_column(String(64), nullable=False)
+    tool_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    risk_level: Mapped[str] = mapped_column(String(8), nullable=False)
+
+
+class ToolInvocationModel(Base):
+    __tablename__ = "tool_invocations"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    tool_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[str] = mapped_column(String(64), nullable=False)
+    risk_level: Mapped[str] = mapped_column(String(8), nullable=False)
+    meeting_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("meetings.id"), nullable=True)
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("agents.id"), nullable=True)
+    request_payload: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False, default=dict)
+    response_payload: Mapped[dict[str, object]] = mapped_column(JSON, nullable=False, default=dict)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

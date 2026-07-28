@@ -14,6 +14,7 @@ from fintra_backend.db.repositories import (
     PositionRepository,
     ThesisRepository,
 )
+from fintra_backend.domain.broker import BrokerMode, TradingEnablementGate
 from fintra_backend.domain.eventing import (
     EventPublisher,
     build_portfolio_event_payload,
@@ -266,6 +267,8 @@ class ExecutionService:
     order_repository: OrderRepository
     execution_repository: ExecutionRepository
     event_publisher: EventPublisher
+    enablement_gate: TradingEnablementGate | None = None
+    broker_mode: BrokerMode = BrokerMode.PAPER
 
     def submit_order(
         self,
@@ -280,6 +283,8 @@ class ExecutionService:
     ) -> OrderModel:
         self.governance_service.ensure_chairman_cannot_trade(actor_role)
         self.governance_service.ensure_portfolio_manager_execution(actor_role)
+        if self.enablement_gate is not None:
+            self.enablement_gate.ensure_can_trade(self.broker_mode)
 
         order = self.order_repository.create(
             OrderModel(
@@ -314,7 +319,9 @@ class ExecutionService:
         )
         return order
 
-    def record_fill(self, *, order: OrderModel, price: Decimal) -> ExecutionModel:
+    def record_fill(
+        self, *, order: OrderModel, position: PositionModel, price: Decimal
+    ) -> ExecutionModel:
         order.status = "filled"
         self.order_repository.update(order)
         execution = self.execution_repository.create(
@@ -325,6 +332,26 @@ class ExecutionService:
                 execution_price=price,
                 executed_at=datetime.now(UTC),
             )
+        )
+        correlation_id = uuid4()
+        self.event_publisher.publish(
+            domain_event_name=DomainEventName.TRADE_EXECUTED,
+            aggregate_type="order",
+            aggregate_id=order.id,
+            payload=build_trade_event_payload(
+                order_id=order.id,
+                thesis_id=position.thesis_id,
+                portfolio_id=position.portfolio_id,
+                decision_type=DecisionType.BUY.value,
+                trade_action=order.action.value,
+                resulting_thesis_status=ThesisStatus.ACTIVE.value,
+                quantity=order.quantity,
+                price=price,
+                execution_status="filled",
+                correlation_id=order.id,
+                causation_id=correlation_id,
+                trace_id=correlation_id,
+            ),
         )
         return execution
 
