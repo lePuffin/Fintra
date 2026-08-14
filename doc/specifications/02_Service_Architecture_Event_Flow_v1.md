@@ -291,19 +291,19 @@ All major actions create events.
 
 Examples:
 
-- AgentHired
-- AgentTerminated
-- IdeaCreated
-- ThesisCreated
-- MeetingStarted
-- MessageCreated
-- VoteSubmitted
-- DecisionCreated
-- OrderPlaced
-- OrderExecuted
-- PositionOpened
-- PositionClosed
-- ReportGenerated
+- governance.policy_updated
+- agent.replaced
+- research.discovery_candidate_created
+- thesis.created
+- meeting.started
+- agent.message_created
+- agent.vote_cast
+- meeting.decision_created
+- trade.submitted
+- trade.executed
+- portfolio.position_opened
+- portfolio.position_closed
+- evaluation.meeting_completed
 
 Runtime decisions use DecisionType.
 

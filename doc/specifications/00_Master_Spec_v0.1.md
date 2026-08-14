@@ -518,7 +518,7 @@ Technology:
 - LangGraph
 - PostgreSQL
 - pgvector
-- LangFuse
+- Langfuse
 
 ## Frontend Layer
 

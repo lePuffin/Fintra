@@ -710,13 +710,14 @@ Fields:
 
 Examples:
 
-- AgentHired
-- AgentTerminated
-- MeetingStarted
-- VoteSubmitted
-- OrderPlaced
-- OrderExecuted
-- PositionClosed
+- governance.policy_updated
+- agent.replaced
+- meeting.started
+- agent.vote_cast
+- meeting.decision_created
+- trade.submitted
+- trade.executed
+- portfolio.position_closed
 
 Append-only.
 
@@ -793,7 +794,7 @@ Alembic migrations.
 
 ---
 
-# LangFuse Correlation
+# Langfuse Correlation
 
 Every meeting contains:
 
