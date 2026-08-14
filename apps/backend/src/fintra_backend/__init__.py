@@ -1,1 +1,0 @@
-"""Fintra backend application package."""

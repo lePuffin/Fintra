@@ -8,7 +8,7 @@ Status: Approved
 
 The execution layer is responsible for safely transforming investment decisions into broker actions.
 
-Broker state is the ultimate source of truth.
+Broker state is authoritative for external execution, fills, cash and corporate-action facts.
 
 ## Broker Architecture
 
@@ -107,7 +107,7 @@ Used for evaluation and reporting.
 
 ## Position Synchronization
 
-Broker is source of truth.
+Broker state is authoritative for external execution state.
 
 Internal state must reconcile with broker state.
 
@@ -284,7 +284,7 @@ Governance controls:
 
 ## Principles
 
-1. Broker is source of truth.
+1. Broker state is authoritative for external execution state.
 2. Portfolio Manager owns execution.
 3. Governance overrides execution.
 4. Every trade is auditable.

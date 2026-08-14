@@ -241,6 +241,7 @@ Thumbs.db
 
 # Environment and logs (repo root)
 .env.local
+.env.production
 .env.*.local
 *.local.log
 

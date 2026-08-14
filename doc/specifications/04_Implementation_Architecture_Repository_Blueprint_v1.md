@@ -123,7 +123,7 @@ Core services:
 - PostgreSQL
 - KeyDB
 - Temporal
-- LangFuse
+- Langfuse
 - Backend
 - Frontend
 

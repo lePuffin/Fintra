@@ -54,7 +54,7 @@ Runtime stack:
 - FastAPI
 - PostgreSQL
 - pgvector
-- LangFuse
+- Langfuse
 - React
 
 Status: Ready for implementation design.
